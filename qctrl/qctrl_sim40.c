@@ -1183,11 +1183,12 @@ static int run_decode3d_bench(const char *prof_in, const char *prof_out, const c
 }
 
 int main(int argc, char **argv) {
-    if (argc < 2) {
-        fprintf(stderr,
+    bool is_help = (argc >= 2 && (strcmp(argv[1], "--help") == 0 || strcmp(argv[1], "-h") == 0));
+    if (argc < 2 || is_help) {
+        fprintf(is_help ? stdout : stderr,
                 "Usage: %s selftest | bench40 [--out path.json] | breakeven --in bench40.json --report DEMO.md [--ftqc-out profile.json] | decode-bench [--profile-in p.json] [--profile-out p.json] [--report DEMO.md] | decode3d-bench [--profile-in p.json] [--profile-out p.json] [--report DEMO.md]\n",
                 argv[0]);
-        return 1;
+        return is_help ? 0 : 1;
     }
     if (strcmp(argv[1], "selftest") == 0) {
         return run_selftest();
