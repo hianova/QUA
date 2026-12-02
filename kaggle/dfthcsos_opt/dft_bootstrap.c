@@ -291,6 +291,9 @@ static double flow_2jet_line_contract(double f0, double dphi0_scaled, double f1)
 
 static double run_lbfgs_flow2jet(int n_dim, double *x, int max_iter, int m_hist, lbfgs_fg_fn fg,
                                  void *ctx, const char *tag, int log_every) {
+    if (m_hist <= 0) {
+        return 0.0;
+    }
     double *g      = (double *)xmalloc_dft((size_t)n_dim * sizeof(double));
     double *g_prev = (double *)xmalloc_dft((size_t)n_dim * sizeof(double));
     double *x_prev = (double *)xmalloc_dft((size_t)n_dim * sizeof(double));
