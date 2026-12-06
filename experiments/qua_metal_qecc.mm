@@ -547,7 +547,8 @@ int run_hunt(
     uint32_t islands,
     uint32_t rounds,
     uint32_t steps_per_round,
-    const char *save_witness_path)
+    const char *save_witness_path,
+    const IslandState *seed_state)
 {
     std::vector<uint16_t> xh_masks;
     std::vector<uint8_t> tz_pairs;
@@ -580,8 +581,32 @@ int run_hunt(
     auto *bst_p = static_cast<IslandState *>([bst_buf contents]);
     uint64_t rng = 0x20261206FACE0000ULL ^ (sp.n * 1009ULL + sp.k * 37ULL + sp.d_target);
 
+    const uint32_t km = (1u << params.k) - 1u;
     for (uint32_t b = 0; b < islands; ++b) {
-        if (sp.n == 19 && b < 128) {
+        if (seed_state != nullptr && b < (islands / 2u)) {
+            st_p[b] = *seed_state;
+            st_p[b].rng_state = splitmix64(rng) | 1ULL;
+            if (b > 0u) {
+                const uint32_t flips = 1u + static_cast<uint32_t>(splitmix64(rng) % 4u);
+                for (uint32_t f = 0; f < flips; ++f) {
+                    const uint32_t kind = static_cast<uint32_t>(splitmix64(rng) % 5u);
+                    if (kind == 0u) {
+                        const uint32_t ri = static_cast<uint32_t>(splitmix64(rng) % params.r);
+                        const uint32_t bit = static_cast<uint32_t>(splitmix64(rng) % params.k);
+                        st_p[b].p[ri] = static_cast<uint8_t>((st_p[b].p[ri] ^ (1u << bit)) & km);
+                    } else if (kind == 1u) {
+                        const uint32_t ri = static_cast<uint32_t>(splitmix64(rng) % params.r);
+                        const uint32_t bit = static_cast<uint32_t>(splitmix64(rng) % params.k);
+                        st_p[b].q[ri] = static_cast<uint8_t>((st_p[b].q[ri] ^ (1u << bit)) & km);
+                    } else {
+                        const uint32_t x1 = static_cast<uint32_t>(splitmix64(rng) % params.r);
+                        const uint32_t x2 = static_cast<uint32_t>(splitmix64(rng) % params.r);
+                        const uint32_t ii = std::min(x1, x2), jj = std::max(x1, x2);
+                        st_p[b].s_upper[ii] ^= static_cast<uint16_t>(1u << jj);
+                    }
+                }
+            }
+        } else if (seed_state == nullptr && sp.n == 19 && b < 128u) {
             seed_wave7_19_3_5(st_p[b]);
             st_p[b].rng_state = splitmix64(rng) | 1ULL;
             if (b > 0) {
@@ -720,6 +745,84 @@ int run_hunt(
     return (full_ok && std_bad == cpu_bad && std_e == global_best.best_energy) ? 0 : 1;
 }
 
+bool parse_u32_array_field(
+    const std::string &json_text,
+    const char *key,
+    uint32_t expected_len,
+    std::vector<uint32_t> &out)
+{
+    out.clear();
+    const std::string pat = std::string("\"") + key + "\"";
+    const size_t kpos = json_text.find(pat);
+    if (kpos == std::string::npos) {
+        return false;
+    }
+    const size_t lbr = json_text.find('[', kpos + pat.size());
+    const size_t rbr = (lbr == std::string::npos) ? std::string::npos : json_text.find(']', lbr + 1u);
+    if (lbr == std::string::npos || rbr == std::string::npos) {
+        return false;
+    }
+    size_t pos = lbr + 1u;
+    while (pos < rbr) {
+        while (pos < rbr && !(json_text[pos] >= '0' && json_text[pos] <= '9')) {
+            ++pos;
+        }
+        if (pos >= rbr) {
+            break;
+        }
+        char *endp = nullptr;
+        const unsigned long val = std::strtoul(json_text.c_str() + pos, &endp, 10);
+        if (endp == json_text.c_str() + pos) {
+            return false;
+        }
+        out.push_back(static_cast<uint32_t>(val));
+        pos = static_cast<size_t>(endp - json_text.c_str());
+    }
+    return out.size() == expected_len;
+}
+
+bool load_seed_json(const char *path, uint32_t r, uint32_t k, IslandState &seed_out)
+{
+    FILE *fp = std::fopen(path, "rb");
+    if (fp == nullptr) {
+        std::fprintf(stderr, "[QUA-METAL ERROR] Cannot open seed file: %s\n", path);
+        return false;
+    }
+    std::string text;
+    char buf[4096];
+    while (true) {
+        const size_t nread = std::fread(buf, 1u, sizeof(buf), fp);
+        if (nread == 0u) {
+            break;
+        }
+        text.append(buf, nread);
+    }
+    std::fclose(fp);
+
+    std::vector<uint32_t> s_arr, p_arr, q_arr;
+    if (!parse_u32_array_field(text, "s_upper", r, s_arr) ||
+        !parse_u32_array_field(text, "p", r, p_arr) ||
+        !parse_u32_array_field(text, "q", r, q_arr)) {
+        std::fprintf(stderr, "[QUA-METAL ERROR] Invalid s_upper/p/q arrays in seed file: %s\n", path);
+        return false;
+    }
+
+    std::memset(&seed_out, 0, sizeof(seed_out));
+    const uint32_t km = (1u << k) - 1u;
+    const uint16_t rm = static_cast<uint16_t>((1u << r) - 1u);
+    for (uint32_t i = 0; i < r; ++i) {
+        seed_out.s_upper[i] = static_cast<uint16_t>(s_arr[i]) & rm;
+        seed_out.p[i] = static_cast<uint8_t>(p_arr[i] & km);
+        seed_out.q[i] = static_cast<uint8_t>(q_arr[i] & km);
+    }
+    seed_out.cur_energy = 0xFFFFFFFFu;
+    seed_out.cur_bad_cnt = 0xFFFFFFFFu;
+    seed_out.best_energy = 0xFFFFFFFFu;
+    seed_out.best_bad_cnt = 0xFFFFFFFFu;
+    seed_out.rng_state = 0x9E3779B97F4A7C15ULL;
+    return true;
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
@@ -730,6 +833,7 @@ int main(int argc, char **argv) {
         uint32_t rounds = 24;
         uint32_t steps = 512;
         const char *save_path = nullptr;
+        const char *seed_path = nullptr;
 
         for (int i = 1; i < argc; ++i) {
             if (std::strcmp(argv[i], "--selftest") == 0) {
@@ -750,8 +854,10 @@ int main(int argc, char **argv) {
                 steps = static_cast<uint32_t>(std::strtoul(argv[++i], nullptr, 10));
             } else if (std::strcmp(argv[i], "--save") == 0 && i + 1 < argc) {
                 save_path = argv[++i];
+            } else if (std::strcmp(argv[i], "--seed") == 0 && i + 1 < argc) {
+                seed_path = argv[++i];
             } else {
-                std::fprintf(stderr, "Usage: %s [--selftest | --hunt-14-2-5 | --hunt-16-4-5 | --hunt-18-4-5 | --hunt-19-3-6] [--islands N] [--rounds R] [--steps S] [--save PATH]\n", argv[0]);
+                std::fprintf(stderr, "Usage: %s [--selftest | --hunt-14-2-5 | --hunt-16-4-5 | --hunt-18-4-5 | --hunt-19-3-6] [--islands N] [--rounds R] [--steps S] [--seed PATH] [--save PATH]\n", argv[0]);
                 return 2;
             }
         }
@@ -765,17 +871,23 @@ int main(int argc, char **argv) {
         if (do_selftest && run_selftest(ctx) != 0) {
             return 1;
         }
-        if (hunt_mode == 1) {
-            return run_hunt(ctx, {"14_2_5", 14, 2, 5}, islands, rounds, steps, save_path);
-        }
-        if (hunt_mode == 2) {
-            return run_hunt(ctx, {"16_4_5", 16, 4, 5}, islands, rounds, steps, save_path);
-        }
-        if (hunt_mode == 3) {
-            return run_hunt(ctx, {"18_4_5", 18, 4, 5}, islands, rounds, steps, save_path);
-        }
-        if (hunt_mode == 4) {
-            return run_hunt(ctx, {"19_3_6", 19, 3, 6}, islands, rounds, steps, save_path);
+        if (hunt_mode != 0) {
+            const QeccTargetSpec specs[4] = {
+                {"14_2_5", 14, 2, 5},
+                {"16_4_5", 16, 4, 5},
+                {"18_4_5", 18, 4, 5},
+                {"19_3_6", 19, 3, 6},
+            };
+            const QeccTargetSpec &sp = specs[hunt_mode - 1];
+            IslandState loaded_seed = {};
+            const IslandState *seed_ptr = nullptr;
+            if (seed_path != nullptr) {
+                if (!load_seed_json(seed_path, sp.r(), sp.k, loaded_seed)) {
+                    return 2;
+                }
+                seed_ptr = &loaded_seed;
+            }
+            return run_hunt(ctx, sp, islands, rounds, steps, save_path, seed_ptr);
         }
         return 0;
     }
