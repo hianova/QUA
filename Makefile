@@ -32,7 +32,7 @@ test:
 	$(MAKE) -C kaggle FLOW_DIR=$(abspath $(FLOW_DIR)) verify-qcc test
 
 lean-qecc:
-	@python3 -c 'import re,sys; [sys.exit("ERROR: forbidden token(s) in " + f + ": " + str(m)) for f in ("Qua/QeccCliffordT.lean", "Qua/Wave3QeccCliffordTCert.lean", "Qua/Wave4QuantumCert.lean") for s in [re.sub(r"--.*", "", re.sub(r"/-.*?-/", "", open(f,encoding="utf-8").read(), flags=re.S))] for m in [re.findall(r"\b(?:sorry|axiom|native_decide|set_option)\b", s)] if m]'
+	@python3 -c 'import re,sys; [sys.exit("ERROR: forbidden token(s) in " + f + ": " + str(m)) for f in ("Qua/QeccCliffordT.lean", "Qua/Wave3QeccCliffordTCert.lean", "Qua/Wave4QuantumCert.lean", "Qua/Wave7QuantumCert.lean") for s in [re.sub(r"--.*", "", re.sub(r"/-.*?-/", "", open(f,encoding="utf-8").read(), flags=re.S))] for m in [re.findall(r"\b(?:sorry|axiom|native_decide|set_option)\b", s)] if m]'
 	@mkdir -p build/lean/Qua
 	$(LEAN_BIN) -DwarningAsError=true -R . -o build/lean/Qua/QeccCliffordT.olean Qua/QeccCliffordT.lean
 	LEAN_PATH=build/lean $(LEANCHECKER) Qua.QeccCliffordT
@@ -40,7 +40,9 @@ lean-qecc:
 	LEAN_PATH=build/lean $(LEANCHECKER) Qua.Wave3QeccCliffordTCert
 	LEAN_PATH=build/lean $(LEAN_BIN) -DwarningAsError=true -R . -o build/lean/Qua/Wave4QuantumCert.olean Qua/Wave4QuantumCert.lean
 	LEAN_PATH=build/lean $(LEANCHECKER) Qua.Wave4QuantumCert
-	@python3 -c 'import re,subprocess,os; env=dict(os.environ, LEAN_PATH="build/lean"); pairs=[("Qua/QeccCliffordT.lean","Qua.QeccCliffordT"),("Qua/Wave3QeccCliffordTCert.lean","Qua.Wave3QeccCliffordTCert"),("Qua/Wave4QuantumCert.lean","Qua.Wave4QuantumCert")]; [ (src:=open(f,encoding="utf-8").read(), thms:=re.findall(r"^(?:theorem|lemma)\s+([A-Za-z0-9_]+)", src, re.M), assert_ok:=(thms or (_ for _ in ()).throw(AssertionError(f"no thms in {f}"))), chk:=f"build/lean/_check_{mod}.lean", open(chk,"w").write(f"import {mod}\n" + "\n".join(f"#print axioms {mod}.{t}" for t in thms) + "\n"), r:=subprocess.run(["$(LEAN_BIN)", "-DwarningAsError=true", chk], env=env, capture_output=True, text=True), os.remove(chk), print(r.stdout.strip()), (None if r.returncode==0 else (_ for _ in ()).throw(AssertionError(r.stderr))), (None if ("sorryAx" not in r.stdout and "sorryAx" not in r.stderr) else (_ for _ in ()).throw(AssertionError("sorryAx detected"))), print(f"  [PASS] {mod}: {len(thms)} public theorems verified (leanchecker + #print axioms 0 sorryAx)")) for f, mod in pairs ]'
+	LEAN_PATH=build/lean $(LEAN_BIN) -DwarningAsError=true -R . -o build/lean/Qua/Wave7QuantumCert.olean Qua/Wave7QuantumCert.lean
+	LEAN_PATH=build/lean $(LEANCHECKER) Qua.Wave7QuantumCert
+	@python3 -c 'import re,subprocess,os; env=dict(os.environ, LEAN_PATH="build/lean"); pairs=[("Qua/QeccCliffordT.lean","Qua.QeccCliffordT"),("Qua/Wave3QeccCliffordTCert.lean","Qua.Wave3QeccCliffordTCert"),("Qua/Wave4QuantumCert.lean","Qua.Wave4QuantumCert"),("Qua/Wave7QuantumCert.lean","Qua.Wave7QuantumCert")]; [ (src:=open(f,encoding="utf-8").read(), thms:=re.findall(r"^(?:theorem|lemma)\s+([A-Za-z0-9_]+)", src, re.M), assert_ok:=(thms or (_ for _ in ()).throw(AssertionError(f"no thms in {f}"))), chk:=f"build/lean/_check_{mod}.lean", open(chk,"w").write(f"import {mod}\n" + "\n".join(f"#print axioms {mod}.{t}" for t in thms) + "\n"), r:=subprocess.run(["$(LEAN_BIN)", "-DwarningAsError=true", chk], env=env, capture_output=True, text=True), os.remove(chk), print(r.stdout.strip()), (None if r.returncode==0 else (_ for _ in ()).throw(AssertionError(r.stderr))), (None if ("sorryAx" not in r.stdout and "sorryAx" not in r.stderr) else (_ for _ in ()).throw(AssertionError("sorryAx detected"))), print(f"  [PASS] {mod}: {len(thms)} public theorems verified (leanchecker + #print axioms 0 sorryAx)")) for f, mod in pairs ]'
 
 oracle:
 	FLOW_DIR=$(abspath $(FLOW_DIR)) python3 oracles/verify_qua_oracle.py
