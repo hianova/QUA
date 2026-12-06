@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import List
 
 QUA_ROOT = Path(__file__).resolve().parent.parent
-IN_JSON = QUA_ROOT / "build" / "wave7_quantum_frontier.json"
+IN_JSON = QUA_ROOT / "build" / "quantum_frontier_results.json"
 OUT_LEAN = QUA_ROOT / "Qua" / "Wave7QuantumCert.lean"
 
 
@@ -91,7 +91,8 @@ def build_wt4_chunks() -> str:
 
 
 def main() -> int:
-    data = json.loads(IN_JSON.read_text(encoding="utf-8"))
+    raw = json.loads(IN_JSON.read_text(encoding="utf-8"))
+    data = raw.get("wave7", raw)
     farkas_splits = data["css_19_3_6_macwilliams_farkas"]["splits"]
     gates = data["c3z_1anc_baseline"]["gates"]
     sa = data["qecc_19_3_sa"]

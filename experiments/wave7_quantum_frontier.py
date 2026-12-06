@@ -25,7 +25,7 @@ import z3
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 QUA_ROOT = SCRIPT_DIR.parent
-OUT_JSON = QUA_ROOT / "build" / "wave7_quantum_frontier.json"
+OUT_JSON = QUA_ROOT / "build" / "quantum_frontier_results.json"
 
 sys.path.insert(0, str(SCRIPT_DIR))
 from clifford_t_frontier import baseline_c3z_1anc_gates, verify_c3z_1anc_circuit  # noqa: E402
@@ -799,7 +799,14 @@ def main() -> int:
             "verify": c3z_verify,
         },
     }
-    OUT_JSON.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    existing = {}
+    if OUT_JSON.exists():
+        try:
+            existing = json.loads(OUT_JSON.read_text(encoding="utf-8"))
+        except json.JSONDecodeError:
+            existing = {}
+    existing["wave7"] = payload
+    OUT_JSON.write_text(json.dumps(existing, indent=2) + "\n", encoding="utf-8")
     print(f"Wrote {OUT_JSON}")
     return 0
 
