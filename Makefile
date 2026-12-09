@@ -12,8 +12,10 @@ AUDITOR ?= $(or $(wildcard ../Auditor/build/auditor),$(shell command -v auditor 
 
 QUA_MODS := QeccCliffordT Wave3QeccCliffordTCert Wave4QuantumCert Wave7QuantumCert Wave8QuantumCert Wave11QuantumCert Wave12QuantumCert WignerMagicTheory
 QUA_OLEANS := $(patsubst %,$(LEAN_BUILD)/Qua/%.olean,$(QUA_MODS))
+QUA_CHECKS := $(patsubst %,$(LEAN_BUILD)/Qua/%.checked,$(QUA_MODS))
+JOBS ?= 4
 
-.PHONY: all lean test verify clean
+.PHONY: all lean fast-lean test verify fast-verify clean
 
 all: lean
 
@@ -56,10 +58,17 @@ $(LEAN_BUILD)/Qua.olean: Qua.lean $(FLOW_OLEAN)
 	@mkdir -p $(LEAN_BUILD)
 	LEAN_PATH=$(LEAN_BUILD):$(FLOW_LEAN_DIR) $(LEAN_BIN) -DwarningAsError=true -R . -o $@ $<
 
+$(LEAN_BUILD)/Qua/%.checked: $(LEAN_BUILD)/Qua/%.olean
+	LEAN_PATH=$(LEAN_BUILD) $(LEANCHECKER) Qua.$* && touch $@
+
+$(LEAN_BUILD)/Qua.checked: $(LEAN_BUILD)/Qua.olean $(QUA_CHECKS)
+	LEAN_PATH=$(LEAN_BUILD):$(FLOW_LEAN_DIR) $(LEANCHECKER) Qua && touch $@
+
+fast-lean: $(LEAN_BUILD)/Qua.checked
+	@echo "[QUA] PASS (incremental): all 8 Lean 4 modules + Qua leanchecker verified"
+
 lean: $(QUA_OLEANS) $(LEAN_BUILD)/Qua.olean
-	@for m in $(QUA_MODS); do \
-		LEAN_PATH=$(LEAN_BUILD) $(LEANCHECKER) Qua.$$m || exit 1; \
-	done
+	@printf '%s\n' $(QUA_MODS) | xargs -P $(JOBS) -I {} sh -c 'LEAN_PATH="$(LEAN_BUILD)" "$(LEANCHECKER)" Qua."$$1" || exit 255' _ {}
 	LEAN_PATH=$(LEAN_BUILD):$(FLOW_LEAN_DIR) $(LEANCHECKER) Qua
 	@echo "[QUA] PASS: all 8 Lean 4 modules compiled & leanchecker verified"
 
@@ -69,6 +78,10 @@ test:
 verify: lean test
 	$(AUDITOR) scan -C . --bugs --strict
 	@echo "=== QUA Track B: Lean 4 + Prototype + Auditor PASS ==="
+
+fast-verify: fast-lean test
+	$(AUDITOR) scan -C . --bugs --strict
+	@echo "=== QUA Track B (Incremental fast-verify): PASS ==="
 
 clean:
 	rm -rf $(BUILD)
