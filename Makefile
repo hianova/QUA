@@ -61,10 +61,10 @@ $(LEAN_BUILD)/Qua.olean: Qua.lean $(FLOW_OLEAN)
 $(LEAN_BUILD)/Qua/%.checked: $(LEAN_BUILD)/Qua/%.olean
 	LEAN_PATH=$(LEAN_BUILD) $(LEANCHECKER) Qua.$* && touch $@
 
-$(LEAN_BUILD)/Qua.checked: $(LEAN_BUILD)/Qua.olean $(QUA_CHECKS)
+$(LEAN_BUILD)/Qua.checked: $(LEAN_BUILD)/Qua.olean
 	LEAN_PATH=$(LEAN_BUILD):$(FLOW_LEAN_DIR) $(LEANCHECKER) Qua && touch $@
 
-fast-lean: $(LEAN_BUILD)/Qua.checked
+fast-lean: $(QUA_CHECKS) $(LEAN_BUILD)/Qua.checked
 	@echo "[QUA] PASS (incremental): all 8 Lean 4 modules + Qua leanchecker verified"
 
 lean: $(QUA_OLEANS) $(LEAN_BUILD)/Qua.olean
