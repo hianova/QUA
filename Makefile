@@ -10,7 +10,7 @@ LEANCHECKER ?= $(or $(shell command -v leanchecker 2>/dev/null),$(HOME)/.elan/bi
 PYTHON ?= python3
 AUDITOR ?= $(or $(wildcard ../Auditor/build/auditor),$(shell command -v auditor 2>/dev/null),$(HOME)/.local/bin/auditor)
 
-QUA_MODS := QeccCliffordT Wave3QeccCliffordTCert Wave4QuantumCert Wave7QuantumCert Wave8QuantumCert Wave11QuantumCert Wave12QuantumCert
+QUA_MODS := QeccCliffordT Wave3QeccCliffordTCert Wave4QuantumCert Wave7QuantumCert Wave8QuantumCert Wave11QuantumCert Wave12QuantumCert WignerMagicTheory
 QUA_OLEANS := $(patsubst %,$(LEAN_BUILD)/Qua/%.olean,$(QUA_MODS))
 
 .PHONY: all lean test verify clean
@@ -48,6 +48,10 @@ $(LEAN_BUILD)/Qua/Wave12QuantumCert.olean: Qua/Wave12QuantumCert.lean $(LEAN_BUI
 	@mkdir -p $(LEAN_BUILD)/Qua
 	LEAN_PATH=$(LEAN_BUILD) $(LEAN_BIN) -DwarningAsError=true -R . -o $@ $<
 
+$(LEAN_BUILD)/Qua/WignerMagicTheory.olean: Qua/WignerMagicTheory.lean
+	@mkdir -p $(LEAN_BUILD)/Qua
+	$(LEAN_BIN) -DwarningAsError=true -R . -o $@ $<
+
 $(LEAN_BUILD)/Qua.olean: Qua.lean $(FLOW_OLEAN)
 	@mkdir -p $(LEAN_BUILD)
 	LEAN_PATH=$(LEAN_BUILD):$(FLOW_LEAN_DIR) $(LEAN_BIN) -DwarningAsError=true -R . -o $@ $<
@@ -57,7 +61,7 @@ lean: $(QUA_OLEANS) $(LEAN_BUILD)/Qua.olean
 		LEAN_PATH=$(LEAN_BUILD) $(LEANCHECKER) Qua.$$m || exit 1; \
 	done
 	LEAN_PATH=$(LEAN_BUILD):$(FLOW_LEAN_DIR) $(LEANCHECKER) Qua
-	@echo "[QUA] PASS: all 7 Lean 4 modules compiled & leanchecker verified"
+	@echo "[QUA] PASS: all 8 Lean 4 modules compiled & leanchecker verified"
 
 test:
 	$(PYTHON) prototypes/qua_proto.py selftest
