@@ -10,7 +10,7 @@ LEANCHECKER ?= $(or $(shell command -v leanchecker 2>/dev/null),$(HOME)/.elan/bi
 PYTHON ?= python3
 AUDITOR ?= $(or $(wildcard ../Auditor/build/auditor),$(shell command -v auditor 2>/dev/null),$(HOME)/.local/bin/auditor)
 
-QUA_MODS := QeccCliffordT Wave3QeccCliffordTCert Wave4QuantumCert Wave7QuantumCert Wave8QuantumCert Wave11QuantumCert
+QUA_MODS := QeccCliffordT Wave3QeccCliffordTCert Wave4QuantumCert Wave7QuantumCert Wave8QuantumCert Wave11QuantumCert Wave12QuantumCert
 QUA_OLEANS := $(patsubst %,$(LEAN_BUILD)/Qua/%.olean,$(QUA_MODS))
 
 .PHONY: all lean test verify clean
@@ -41,6 +41,10 @@ $(LEAN_BUILD)/Qua/Wave8QuantumCert.olean: Qua/Wave8QuantumCert.lean $(LEAN_BUILD
 	LEAN_PATH=$(LEAN_BUILD) $(LEAN_BIN) -DwarningAsError=true -R . -o $@ $<
 
 $(LEAN_BUILD)/Qua/Wave11QuantumCert.olean: Qua/Wave11QuantumCert.lean $(LEAN_BUILD)/Qua/Wave7QuantumCert.olean
+	@mkdir -p $(LEAN_BUILD)/Qua
+	LEAN_PATH=$(LEAN_BUILD) $(LEAN_BIN) -DwarningAsError=true -R . -o $@ $<
+
+$(LEAN_BUILD)/Qua/Wave12QuantumCert.olean: Qua/Wave12QuantumCert.lean $(LEAN_BUILD)/Qua/QeccCliffordT.olean $(LEAN_BUILD)/Qua/Wave7QuantumCert.olean
 	@mkdir -p $(LEAN_BUILD)/Qua
 	LEAN_PATH=$(LEAN_BUILD) $(LEAN_BIN) -DwarningAsError=true -R . -o $@ $<
 
