@@ -20,6 +20,7 @@
   - **穩定子中心化子精確碼距**：`[[5,1,3]]`、`[[7,1,3]]`、`[[8,3,3]]`、`[[9,1,3]]`、`[[10,2,3]]`、`[[10,2,4]]`、`[[11,1,5]]`、Dodeca `[[12,0,6]]`（成對對易、滿 `F_2` 秩、中心化子窮舉 / 權重下界與邏輯算符見證）。
   - **超越穩定子界的非加性 CWS 碼**：`((5,6,2))`、`((9,12,3))`、`((10,24,3))` 全體 weight-1 / weight-2 偵錯健全性定理。
   - **精確 $\mathbb{Z}[\zeta_8, 1/2]$ Clifford+T 證明**：`CS` 3-T 恆等與 `T ≤ 2` 跨 241 組 Pauli 旋轉窮舉不可行性（`cs_minT_gt_2_exhaustive`）、`CCZ` / `Toffoli` / `Fredkin` 7-T 與 `RTOF` 4-T 精確矩陣恆等及么正性、以及普遍代數相位多項式下界（`ccz_phase_poly_min7`）。
+- [`Qua/WignerMagicTheory.lean`](Qua/WignerMagicTheory.lean)：**Pure-Init Lean 4.36.0 離散 Wigner 函數、魔術態與 Hesse SIC-POVM 模組**（`Theorems W1–W6`：`Z_3 × Z_3` Gross 相點算符、12 個穩定子態非負 Wigner 多胞形、`Strange |S⟩` / `Norrell |N⟩` 嚴格負性、Peres–Mermin 魔方、以及 `|S⟩` 之 Weyl–Heisenberg 軌道構成的 9 元 $\mathbb{Z}[\omega]$ Hesse SIC-POVM，精確飽和 Welch 界並超越實數 Gerzon 界 $9 > 6$）。
 [redacted historical line]
 - `kaggle/`：Google Quantum AI — Verifiable Quantum Circuit Compilation 本地工作區。
 
