@@ -21,6 +21,7 @@
   - **超越穩定子界的非加性 CWS 碼**：`((5,6,2))`、`((9,12,3))`、`((10,24,3))` 全體 weight-1 / weight-2 偵錯健全性定理。
   - **精確 $\mathbb{Z}[\zeta_8, 1/2]$ Clifford+T 證明**：`CS` 3-T 恆等與 `T ≤ 2` 跨 241 組 Pauli 旋轉窮舉不可行性（`cs_minT_gt_2_exhaustive`）、`CCZ` / `Toffoli` / `Fredkin` 7-T 與 `RTOF` 4-T 精確矩陣恆等及么正性、以及普遍代數相位多項式下界（`ccz_phase_poly_min7`）。
 - [`Qua/WignerMagicTheory.lean`](Qua/WignerMagicTheory.lean)：**Pure-Init Lean 4.36.0 離散 Wigner 函數、魔術態與 Hesse SIC-POVM 模組**（`Theorems W1–W6`：`Z_3 × Z_3` Gross 相點算符、12 個穩定子態非負 Wigner 多胞形、`Strange |S⟩` / `Norrell |N⟩` 嚴格負性、Peres–Mermin 魔方、以及 `|S⟩` 之 Weyl–Heisenberg 軌道構成的 9 元 $\mathbb{Z}[\omega]$ Hesse SIC-POVM，精確飽和 Welch 界並超越實數 Gerzon 界 $9 > 6$）。
+- [`Qua/HolographicMagicTheory.lean`](Qua/HolographicMagicTheory.lean)：**Pure-Init Lean 4.36.0 全像深度 × 離散 Wigner 魔術交叉定理模組**（`Theorems H1–H4`：`AME(4,3)` `[[3,1,2]]_3` 完美張量單元與 2-of-3 Clifford 擦除恢復、729→9 Lagrangian 相空間拉回定理與零糾纏指數魔術分離、單分片無洩漏「暗魔術」隱藏與任意遞迴深度 $L$ 之 `9^(internalNodes L)` 守恆負性 / $2^L$ 擦除地平線、以及橫貫 Clifford $S$ 保碼對比非 Clifford $R$ 漏碼暨全窮舉 216 元 $\mathbb{Z}[\omega]^\times$ 對角 Eastin–Knill 禁行定理）。
 [redacted historical line]
 - `kaggle/`：Google Quantum AI — Verifiable Quantum Circuit Compilation 本地工作區。
 
