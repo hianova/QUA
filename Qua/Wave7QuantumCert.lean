@@ -611,7 +611,7 @@ theorem qecc_19_3_6_all_css_impossible (rX : Nat) (hrX : rX ≤ 8) (CX CZ : Nat 
 
 /-! ## Section 3: Exact `[[19, 3, 5]]` Non-CSS Stabilizer Witness & Chunked Verification -/
 
-private def pop4b (x : Nat) : Nat :=
+def pop4b (x : Nat) : Nat :=
   match x with
   | 0 => 0 | 1 => 1 | 2 => 1 | 3 => 2
   | 4 => 1 | 5 => 2 | 6 => 2 | 7 => 3
@@ -632,6 +632,114 @@ def commutesAll20 (gens : List (Nat × Nat)) (u v : Nat) : Bool :=
 
 def pairwiseCommute20 (gens : List (Nat × Nat)) : Bool :=
   gens.all fun g1 => gens.all fun g2 => sympInner20 g1.1 g1.2 g2.1 g2.2 == 0
+
+def getAtNat (xs : List Nat) (i : Nat) : Nat :=
+  match xs[i]? with | some v => v | none => 0
+
+def stdTargetBit (stdS stdP stdQ : List Nat) (i xh xt zt : Nat) : Bool :=
+  (popcnt16 (getAtNat stdS i &&& xh) + pop4b (getAtNat stdP i &&& zt) +
+   pop4b (getAtNat stdQ i &&& xt)) % 2 == 1
+
+def stdPivotsOk (r pow2R : Nat) (gens : List (Nat × Nat))
+    (stdP stdS stdQ : List Nat) : Bool :=
+  allFinN r fun i =>
+    let g := match gens[i.val]? with | some p => p | none => (0, 0)
+    (g.1 % pow2R == 1 <<< i.val) && (g.1 / pow2R == getAtNat stdP i.val) &&
+    (g.2 % pow2R == getAtNat stdS i.val) && (g.2 / pow2R == getAtNat stdQ i.val)
+
+def stdSColSymOk (r : Nat) (stdS stdSCol : List Nat) : Bool :=
+  allFinN r fun i => allFinN r fun k =>
+    ((getAtNat stdSCol k.val >>> i.val) &&& 1) == ((getAtNat stdS i.val >>> k.val) &&& 1)
+
+def stdBaseZhExact (tailDim r : Nat) (stdS stdP stdQ baseZh : List Nat) : Bool :=
+  allFinN tailDim fun xt => allFinN tailDim fun zt => allFinN r fun i =>
+    ((getAtNat baseZh (xt.val * tailDim + zt.val) >>> i.val) &&& 1 == 1) ==
+    stdTargetBit stdS stdP stdQ i.val 0 xt.val zt.val
+
+def stdCheckMask (tailDim minDist : Nat) (skipStab : Bool)
+    (stdP stdQ stdSCol baseZh : List Nat) (idxs : List Nat) : Bool :=
+  let wx := idxs.length
+  let xh := idxs.foldl (fun acc i => acc ||| (1 <<< i)) 0
+  let sVal := idxs.foldl (fun acc i => acc ^^^ getAtNat stdSCol i) 0
+  let pVal := if skipStab then idxs.foldl (fun acc i => acc ^^^ getAtNat stdP i) 0 else 0
+  let qVal := if skipStab then idxs.foldl (fun acc i => acc ^^^ getAtNat stdQ i) 0 else 0
+  allFinN tailDim fun xt => allFinN tailDim fun zt =>
+    let wtz := pop4b (xt.val ||| zt.val)
+    if wx + wtz >= minDist then true
+    else if wx == 0 && wtz == 0 then true
+    else if skipStab && xt.val == pVal && zt.val == qVal then true
+    else
+      let zh := sVal ^^^ getAtNat baseZh (xt.val * tailDim + zt.val)
+      decide (popcnt16 (xh ||| zh) + wtz >= minDist)
+
+def stdCheckWtLe2 (r tailDim minDist : Nat) (skipStab : Bool)
+    (stdP stdQ stdSCol baseZh : List Nat) : Bool :=
+  let chk := stdCheckMask tailDim minDist skipStab stdP stdQ stdSCol baseZh
+  chk [] &&
+  (allFinN r fun i1 => chk [i1.val]) &&
+  (allFinN r fun i1 => allFinN (r - 1 - i1.val) fun d2 => chk [i1.val, i1.val + 1 + d2.val])
+
+def stdCheckWt3Range (r tailDim minDist : Nat) (skipStab : Bool)
+    (stdP stdQ stdSCol baseZh : List Nat) (lo hi : Nat) : Bool :=
+  let chk := stdCheckMask tailDim minDist skipStab stdP stdQ stdSCol baseZh
+  allFinN (hi - lo) fun k1 =>
+    let i1 := lo + k1.val
+    allFinN (r - 1 - i1) fun d2 =>
+      let i2 := i1 + 1 + d2.val
+      allFinN (r - 1 - i2) fun d3 => chk [i1, i2, i2 + 1 + d3.val]
+
+def stdCheckWt4Range (r tailDim minDist : Nat) (skipStab : Bool)
+    (stdP stdQ stdSCol baseZh : List Nat) (i1Lo i1Hi i2Lo i2Hi : Nat) : Bool :=
+  let chk := stdCheckMask tailDim minDist skipStab stdP stdQ stdSCol baseZh
+  allFinN (i1Hi - i1Lo) fun k1 =>
+    let i1 := i1Lo + k1.val
+    let a2 := if i2Lo > i1 + 1 then i2Lo else i1 + 1
+    let b2 := if i2Hi > a2 then i2Hi - a2 else 0
+    allFinN b2 fun k2 =>
+      let i2 := a2 + k2.val
+      allFinN (r - 1 - i2) fun d3 =>
+        let i3 := i2 + 1 + d3.val
+        allFinN (r - 1 - i3) fun d4 => chk [i1, i2, i3, i3 + 1 + d4.val]
+
+structure StdFormCode where
+  r        : Nat
+  tailDim  : Nat
+  minDist  : Nat
+  pow2R    : Nat
+  skipStab : Bool
+  gens     : List (Nat × Nat)
+  stdP     : List Nat
+  stdS     : List Nat
+  stdQ     : List Nat
+  stdSCol  : List Nat
+  baseZh   : List Nat
+
+def StdFormCode.wtLe2Ok (c : StdFormCode) : Bool :=
+  stdCheckWtLe2 c.r c.tailDim c.minDist c.skipStab c.stdP c.stdQ c.stdSCol c.baseZh
+
+def StdFormCode.wt3Ok (c : StdFormCode) (lo hi : Nat) : Bool :=
+  stdCheckWt3Range c.r c.tailDim c.minDist c.skipStab c.stdP c.stdQ c.stdSCol c.baseZh lo hi
+
+def StdFormCode.wt4Ok (c : StdFormCode) (i1Lo i1Hi i2Lo i2Hi : Nat) : Bool :=
+  stdCheckWt4Range c.r c.tailDim c.minDist c.skipStab c.stdP c.stdQ c.stdSCol c.baseZh i1Lo i1Hi i2Lo i2Hi
+
+def StdFormCode.allWtLe4Ok (c : StdFormCode) (wt4Chunks : List (Nat × Nat × Nat × Nat)) : Bool :=
+  c.wtLe2Ok && c.wt3Ok 0 c.r &&
+  wt4Chunks.all fun (a, b, lo2, hi2) => c.wt4Ok a b lo2 hi2
+
+def StdFormCode.pivotsAndSymOk (c : StdFormCode) : Bool :=
+  pairwiseCommute20 c.gens &&
+  stdPivotsOk c.r c.pow2R c.gens c.stdP c.stdS c.stdQ &&
+  stdSColSymOk c.r c.stdS c.stdSCol
+
+def StdFormCode.baseZhOk (c : StdFormCode) : Bool :=
+  stdBaseZhExact c.tailDim c.r c.stdS c.stdP c.stdQ c.baseZh
+
+def StdFormCode.wt5WitnessOk (c : StdFormCode) (n wx wz : Nat) : Bool :=
+  decide (wx < 2 ^ n) && decide (wz < 2 ^ n) &&
+  commutesAll20 c.gens wx wz &&
+  ((wx, wz) != linCombPairs c.gens (wx % c.pow2R)) &&
+  (pauliWt20 wx wz == c.minDist)
 
 def qecc19_3_5_gens : List (Nat × Nat) := [
   (1, 206897),
@@ -657,9 +765,6 @@ private def stdS19 : List Nat := [10289, 17197, 8376, 1906, 48199, 18244, 10403,
 private def stdQ19 : List Nat := [3, 2, 6, 0, 4, 4, 7, 4, 7, 2, 5, 1, 1, 7, 6, 6]
 private def stdSCol19 : List Nat := [21971, 11352, 35122, 57990, 41485, 25679, 19896, 47940, 40746, 44970, 33208, 47441, 21776, 51797, 9378, 22544]
 private def baseZhTable19 : List Nat := [0, 5156, 27078, 32226, 64446, 61338, 37496, 34396, 15681, 10597, 21639, 16547, 50943, 53979, 44857, 47901, 58183, 63331, 35457, 40613, 6393, 3293, 28991, 25883, 56838, 51746, 47040, 41956, 9656, 12700, 19582, 22618, 58868, 61904, 35890, 38934, 7754, 2670, 30604, 25512, 55477, 52369, 45427, 42327, 8971, 14127, 19149, 24297, 1715, 4759, 28533, 31569, 64781, 59689, 38091, 33007, 15346, 12246, 21044, 17936, 49228, 54376, 43402, 48558]
-
-private def getAtNat (xs : List Nat) (i : Nat) : Nat :=
-  match xs[i]? with | some v => v | none => 0
 
 private def targetBit19 (i xh xt zt : Nat) : Bool :=
   let s_i := getAtNat stdS19 i
