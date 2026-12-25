@@ -102,6 +102,8 @@ test:
 	$(PYTHON) prototypes/qldpc_bp_osd_probe.py selftest
 
 verify: test
+	$(LEAN_BIN) -DwarningAsError=true Qua/McMagicDuality.lean
+	$(AUDITOR) lean --pure-init --no-olean --strict Qua/McMagicDuality.lean
 	$(AUDITOR) scan -C . --bugs --strict
 	@echo "=== QUA Track B (zero-.olean default; opt-in 'make lean'): Prototype + Auditor PASS ==="
 
