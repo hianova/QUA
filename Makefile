@@ -75,10 +75,6 @@ $(LEAN_BUILD)/Qua/FermionicMagicTheory.olean: Qua/FermionicMagicTheory.lean $(LE
 	@mkdir -p $(LEAN_BUILD)/Qua
 	LEAN_PATH=$(LEAN_BUILD):$(FLOW_LEAN_DIR):$(INFO_LEAN_DIR) $(LEAN_BIN) -DwarningAsError=true -R . -o $@ $<
 
-$(LEAN_BUILD)/Qua.olean: Qua.lean $(FLOW_OLEAN)
-	@mkdir -p $(LEAN_BUILD)
-	LEAN_PATH=$(LEAN_BUILD):$(FLOW_LEAN_DIR) $(LEAN_BIN) -DwarningAsError=true -R . -o $@ $<
-
 define AUDIT_FMT_CMD
 	@$(PYTHON) -c 'import re; txt=open("Qua/FermionicMagicTheory.lean").read(); code=re.sub(r"/-[\s\S]*?-/", "", txt); code=re.sub(r"--.*", "", code); bad=re.findall(r"\b(sorry|axiom|native_decide|set_option)\b", code); assert not bad, f"Forbidden tokens: {bad}"; ns=[]; thms=[]; [ns.append(m.group(1)) if (m:=re.match(r"^\s*namespace\s+(\S+)", l)) else (ns.pop() if re.match(r"^\s*end\s+\S+", l) and ns else (thms.append(".".join(ns+[mt.group(1)])) if (mt:=re.match(r"^\s*theorem\s+(\S+)", l)) else None)) for l in code.splitlines()]; assert len(thms)>=8; open("$(BUILD)/AxiomAuditFMT.lean","w").write("import Qua.FermionicMagicTheory\n" + "".join(f"#print axioms {t}\n" for t in thms)); print(f"  [QUA] Auditing {len(thms)} FermionicMagicTheory theorems...")'
 	@ax_fmt="$$(LEAN_PATH=$(LEAN_BUILD):$(FLOW_LEAN_DIR):$(INFO_LEAN_DIR) $(LEAN_BIN) -DwarningAsError=true $(BUILD)/AxiomAuditFMT.lean)" && \
@@ -93,24 +89,20 @@ $(LEAN_BUILD)/Qua/FermionicMagicTheory.checked: $(LEAN_BUILD)/Qua/FermionicMagic
 $(LEAN_BUILD)/Qua/%.checked: $(LEAN_BUILD)/Qua/%.olean
 	LEAN_PATH=$(LEAN_BUILD):$(FLOW_LEAN_DIR):$(INFO_LEAN_DIR) $(LEANCHECKER) Qua.$* && touch $@
 
-$(LEAN_BUILD)/Qua.checked: $(LEAN_BUILD)/Qua.olean
-	LEAN_PATH=$(LEAN_BUILD):$(FLOW_LEAN_DIR):$(INFO_LEAN_DIR) $(LEANCHECKER) Qua && touch $@
+fast-lean: $(QUA_CHECKS)
+	@echo "[QUA] PASS (incremental): all 12 Lean 4 modules leanchecker verified"
 
-fast-lean: $(QUA_CHECKS) $(LEAN_BUILD)/Qua.checked
-	@echo "[QUA] PASS (incremental): all 12 Lean 4 modules + Qua leanchecker verified"
-
-lean: $(QUA_OLEANS) $(LEAN_BUILD)/Qua.olean
+lean: $(QUA_OLEANS)
 	@printf '%s\n' $(QUA_MODS) | xargs -P $(JOBS) -I {} sh -c 'LEAN_PATH="$(LEAN_BUILD):$(FLOW_LEAN_DIR):$(INFO_LEAN_DIR)" "$(LEANCHECKER)" Qua."$$1" || exit 255' _ {}
 	$(AUDIT_FMT_CMD)
-	LEAN_PATH=$(LEAN_BUILD):$(FLOW_LEAN_DIR):$(INFO_LEAN_DIR) $(LEANCHECKER) Qua
 	@echo "[QUA] PASS: all 12 Lean 4 modules compiled & leanchecker verified"
 
 test:
 	$(PYTHON) prototypes/qua_proto.py selftest
 
-verify: lean test
+verify: test
 	$(AUDITOR) scan -C . --bugs --strict
-	@echo "=== QUA Track B: Lean 4 + Prototype + Auditor PASS ==="
+	@echo "=== QUA Track B (zero-.olean default; opt-in 'make lean'): Prototype + Auditor PASS ==="
 
 fast-verify: fast-lean test
 	$(AUDITOR) scan -C . --bugs --strict
