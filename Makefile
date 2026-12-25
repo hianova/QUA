@@ -99,6 +99,7 @@ lean: $(QUA_OLEANS)
 
 test:
 	$(PYTHON) prototypes/qua_proto.py selftest
+	$(PYTHON) prototypes/qldpc_bp_osd_probe.py selftest
 
 verify: test
 	$(AUDITOR) scan -C . --bugs --strict
